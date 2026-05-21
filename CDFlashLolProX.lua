@@ -1,7 +1,16 @@
 local ADDON_NAME = "CDFlashLolProX"
 
-local ICON_SIZE = 72
-local FADE_DURATION = 1.75
+---------- CONFIG ----------
+local ICON_SIZE = 50
+local FADE_DURATION = 0.8
+local TEXT_OFFSET_X = 0
+local TEXT_OFFSET_Y = 0
+local TEXT_COLOR_R = 255
+local TEXT_COLOR_G = 255
+local TEXT_COLOR_B = 255
+local GCD_TOLERANCE = 0.15
+local FONT_NAME = "NumberFontNormalHuge"
+-----------------------------
 
 local flash = CreateFrame("Frame", ADDON_NAME .. "Flash", UIParent)
 flash:SetSize(ICON_SIZE, ICON_SIZE)
@@ -13,19 +22,12 @@ local icon = flash:CreateTexture(nil, "ARTWORK")
 icon:SetAllPoints(flash)
 icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
-local border = flash:CreateTexture(nil, "OVERLAY")
-border:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
-border:SetBlendMode("ADD")
-border:SetAllPoints(flash)
-
-local cdText = flash:CreateFontString(nil, "OVERLAY", "NumberFontNormalHuge")
-cdText:SetPoint("CENTER", flash, "CENTER", 0, -2)
-cdText:SetTextColor(1, 1, 1)
+local cdText = flash:CreateFontString(nil, "OVERLAY", FONT_NAME)
+cdText:SetPoint("CENTER", flash, "CENTER", TEXT_OFFSET_X, TEXT_OFFSET_Y)
+cdText:SetTextColor(TEXT_COLOR_R, TEXT_COLOR_G, TEXT_COLOR_B)
 
 local fadeElapsed = 0
 local cooldownSource = nil -- "action" + slot, or "spell" + spellID
-
-local GCD_TOLERANCE = 0.15
 
 local function GetGCDDuration()
     if type(GetGCD) == "function" then
