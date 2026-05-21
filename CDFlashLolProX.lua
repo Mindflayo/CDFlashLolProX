@@ -25,6 +25,26 @@ cdText:SetTextColor(1, 1, 1)
 local fadeElapsed = 0
 local cooldownSource = nil -- "action" + slot, or "spell" + spellID
 
+local GCD_TOLERANCE = 0.15
+
+local function GetGCDDuration()
+    if type(GetGCD) == "function" then
+        local gcd = GetGCD()
+        if gcd and gcd > 0 then
+            return gcd
+        end
+    end
+    return 1.5
+end
+
+-- WoW reports the GCD on abilities that have no spell cooldown of their own.
+local function IsGCDOnly(start, duration)
+    if not duration or duration <= 0 then
+        return false
+    end
+    return duration <= (GetGCDDuration() + GCD_TOLERANCE)
+end
+
 local function FormatCooldown(remaining)
     if remaining <= 0 then
         return ""
@@ -38,17 +58,17 @@ local function FormatCooldown(remaining)
     return string.format("%.1f", remaining)
 end
 
-local function GetRemainingFromAction(slot)
+local function GetCooldownFromAction(slot)
     local start, duration = GetActionCooldown(slot)
-    if not duration or duration <= 0 then
+    if not duration or duration <= 0 or IsGCDOnly(start, duration) then
         return 0
     end
     return (start + duration) - GetTime()
 end
 
-local function GetRemainingFromSpell(spellID)
+local function GetCooldownFromSpell(spellID)
     local start, duration = GetSpellCooldown(spellID)
-    if not duration or duration <= 0 then
+    if not duration or duration <= 0 or IsGCDOnly(start, duration) then
         return 0
     end
     return (start + duration) - GetTime()
@@ -59,10 +79,10 @@ local function GetRemaining()
         return 0
     end
     if cooldownSource.kind == "action" then
-        return GetRemainingFromAction(cooldownSource.id)
+        return GetCooldownFromAction(cooldownSource.id)
     end
     if cooldownSource.kind == "spell" then
-        return GetRemainingFromSpell(cooldownSource.id)
+        return GetCooldownFromSpell(cooldownSource.id)
     end
     return 0
 end
@@ -106,11 +126,11 @@ local function ShowFlash(texture, source)
 end
 
 local function IsActionOnCooldown(slot)
-    return GetRemainingFromAction(slot) > 0.05
+    return GetCooldownFromAction(slot) > 0.05
 end
 
 local function IsSpellOnCooldown(spellID)
-    return spellID and GetRemainingFromSpell(spellID) > 0.05
+    return spellID and GetCooldownFromSpell(spellID) > 0.05
 end
 
 local function ResolveSpellID(spellIndex, bookType)
