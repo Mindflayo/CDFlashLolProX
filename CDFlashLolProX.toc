@@ -1,0 +1,8 @@
+## Interface: 11508, 20504, 20505, 30405, 38000, 40402, 50503, 110207, 120000, 120001
+
+## Author: Mindflayo
+## Title: CDFlashLolProX
+## Version: 1.0.0
+## Notes: Shows a fading center-screen icon when you use an ability that is still on cooldown.
+
+CDFlashLolProX.lua
