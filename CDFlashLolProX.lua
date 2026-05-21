@@ -1,17 +1,17 @@
-local ADDON_NAME = "CDFlashLolProX"
-
 ---------- CONFIG ----------
 local ICON_SIZE = 50
 local FADE_DURATION = 0.8
-local TEXT_OFFSET_X = 0
-local TEXT_OFFSET_Y = 0
+local FONT_NAME = "NumberFontNormalLarge"
+local TEXT_SCALE = 2.0
+local TEXT_OFFSET_X = 0.0
+local TEXT_OFFSET_Y = 0.0
 local TEXT_COLOR_R = 255
 local TEXT_COLOR_G = 255
 local TEXT_COLOR_B = 255
 local GCD_TOLERANCE = 0.15
-local FONT_NAME = "NumberFontNormalHuge"
 -----------------------------
 
+local ADDON_NAME = "CDFlashLolProX"
 local flash = CreateFrame("Frame", ADDON_NAME .. "Flash", UIParent)
 flash:SetSize(ICON_SIZE, ICON_SIZE)
 flash:SetPoint("CENTER")
@@ -23,6 +23,7 @@ icon:SetAllPoints(flash)
 icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
 local cdText = flash:CreateFontString(nil, "OVERLAY", FONT_NAME)
+cdText:SetTextScale(TEXT_SCALE)
 cdText:SetPoint("CENTER", flash, "CENTER", TEXT_OFFSET_X, TEXT_OFFSET_Y)
 cdText:SetTextColor(TEXT_COLOR_R, TEXT_COLOR_G, TEXT_COLOR_B)
 
