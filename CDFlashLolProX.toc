@@ -3,7 +3,7 @@
 ## Author: Mindflayo (Cursor IDE actually)
 ## Title: CDFlashLolProX
 ## IconTexture: 136222
-## Version: 1.0.0
+## Version: 1.0.1
 ## Notes: Shows a fading center-screen icon when you use an ability that is still on cooldown.
 
 CDFlashLolProXConfig.lua

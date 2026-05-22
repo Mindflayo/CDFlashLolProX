@@ -23,6 +23,7 @@ WoW addon (TBC Anniversary / multi-Interface TOC) that flashes a **center-screen
 - `CastSpell(spellIndex, bookType)` uses **spellbook index**, not spell ID — resolve via `GetSpellBookItemInfo` / `GetSpellInfo`.
 - **GCD filter:** `IsGCDOnly` compares duration to `GetGCD()` + `GCD_TOLERANCE`; without this, every keypress flashes ~1.5s.
 - `cooldownSource` tracks `{ kind = "action"|"spell", id = ... }` for live remaining text during fade.
+- Multi-icon row: `MAX_ICONS` slots, oldest-left FIFO eviction; same spell key (`spell:id`) **refreshes** in place (no reorder).
 - No SavedVariables, no options UI, no Ace3 — keep the addon small unless explicitly requested.
 
 ## Changes

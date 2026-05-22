@@ -5,7 +5,9 @@
 
 CDFlashLolProX_Config = {
     -- Icon flash (center of screen)
+    MAX_ICONS = 3,            -- Max simultaneous icons (oldest removed when exceeded)
     ICON_SIZE = 50,           -- Width/height in pixels
+    ICON_SPACING = 0,         -- Pixels between icons in a row
     FADE_DURATION = 0.7,      -- Seconds until fully faded out
     CROP_ICON_BORDER = true,  -- true = tight crop (like action buttons); false = full icon texture
 

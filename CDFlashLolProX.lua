@@ -7,7 +7,9 @@ local function ConfigColor(value)
     return value
 end
 
+local MAX_ICONS = math.max(1, C.MAX_ICONS or 3)
 local ICON_SIZE = C.ICON_SIZE
+local ICON_SPACING = C.ICON_SPACING or 8
 local FADE_DURATION = C.FADE_DURATION
 local CROP_ICON_BORDER = C.CROP_ICON_BORDER
 local FONT_NAME = C.FONT_NAME
@@ -19,27 +21,17 @@ local TEXT_COLOR_G = ConfigColor(C.TEXT_COLOR_G)
 local TEXT_COLOR_B = ConfigColor(C.TEXT_COLOR_B)
 local GCD_TOLERANCE = C.GCD_TOLERANCE
 
+local COOLDOWN_MIN_REMAINING = 0.05
+
 local ADDON_NAME = "CDFlashLolProX"
-local flash = CreateFrame("Frame", ADDON_NAME .. "Flash", UIParent)
-flash:SetSize(ICON_SIZE, ICON_SIZE)
-flash:SetPoint("CENTER")
-flash:Hide()
-flash:SetFrameStrata("HIGH")
+local container = CreateFrame("Frame", ADDON_NAME .. "Container", UIParent)
+container:SetPoint("CENTER")
+container:Hide()
+container:SetFrameStrata("HIGH")
 
-local icon = flash:CreateTexture(nil, "ARTWORK")
-icon:SetAllPoints(flash)
-
-if CROP_ICON_BORDER then
-    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-end
-
-local cdText = flash:CreateFontString(nil, "OVERLAY", FONT_NAME)
-cdText:SetTextScale(TEXT_SCALE)
-cdText:SetPoint("CENTER", flash, "CENTER", TEXT_OFFSET_X, TEXT_OFFSET_Y)
-cdText:SetTextColor(TEXT_COLOR_R, TEXT_COLOR_G, TEXT_COLOR_B)
-
-local fadeElapsed = 0
-local cooldownSource = nil -- "action" + slot, or "spell" + spellID
+local pool = {}
+local activeByKey = {}
+local activeOrder = {}
 
 local function GetGCDDuration()
     if type(GetGCD) == "function" then
@@ -51,7 +43,6 @@ local function GetGCDDuration()
     return 1.5
 end
 
--- WoW reports the GCD on abilities that have no spell cooldown of their own.
 local function IsGCDOnly(start, duration)
     if not duration or duration <= 0 then
         return false
@@ -88,63 +79,209 @@ local function GetCooldownFromSpell(spellID)
     return (start + duration) - GetTime()
 end
 
-local function GetRemaining()
-    if not cooldownSource then
+local function GetRemaining(source)
+    if not source then
         return 0
     end
-    if cooldownSource.kind == "action" then
-        return GetCooldownFromAction(cooldownSource.id)
+    if source.kind == "action" then
+        return GetCooldownFromAction(source.id)
     end
-    if cooldownSource.kind == "spell" then
-        return GetCooldownFromSpell(cooldownSource.id)
+    if source.kind == "spell" then
+        return GetCooldownFromSpell(source.id)
     end
     return 0
 end
 
-local function StopFade()
-    flash:SetScript("OnUpdate", nil)
-    flash:Hide()
-    cooldownSource = nil
+local function GetCooldownKey(source)
+    if source.kind == "spell" then
+        return "spell:" .. source.id
+    end
+    if source.kind == "action" then
+        local actionType, id = GetActionInfo(source.id)
+        if actionType == "spell" then
+            return "spell:" .. id
+        end
+        if actionType == "item" then
+            return "item:" .. id
+        end
+        return "action:" .. source.id
+    end
 end
 
-local function ShowFlash(texture, source)
-    if not texture then
+local function CreateIconSlot(index)
+    local slot = CreateFrame("Frame", ADDON_NAME .. "Slot" .. index, container)
+    slot:SetSize(ICON_SIZE, ICON_SIZE)
+
+    slot.icon = slot:CreateTexture(nil, "ARTWORK")
+    slot.icon:SetAllPoints(slot)
+    if CROP_ICON_BORDER then
+        slot.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    end
+
+    slot.cdText = slot:CreateFontString(nil, "OVERLAY", FONT_NAME)
+    slot.cdText:SetTextScale(TEXT_SCALE)
+    slot.cdText:SetPoint("CENTER", slot, "CENTER", TEXT_OFFSET_X, TEXT_OFFSET_Y)
+    slot.cdText:SetTextColor(TEXT_COLOR_R, TEXT_COLOR_G, TEXT_COLOR_B)
+    slot:Hide()
+
+    return slot
+end
+
+for i = 1, MAX_ICONS do
+    pool[i] = CreateIconSlot(i)
+end
+
+local function LayoutIcons()
+    local count = #activeOrder
+    if count == 0 then
+        container:SetSize(ICON_SIZE, ICON_SIZE)
         return
     end
 
-    icon:SetTexture(texture)
-    cooldownSource = source
+    local width = count * ICON_SIZE + (count - 1) * ICON_SPACING
+    container:SetSize(width, ICON_SIZE)
 
-    local remaining = GetRemaining()
-    cdText:SetText(FormatCooldown(remaining))
+    for i, key in ipairs(activeOrder) do
+        local entry = activeByKey[key]
+        local slot = entry.frame
+        slot:ClearAllPoints()
+        slot:SetPoint("LEFT", container, "LEFT", (i - 1) * (ICON_SIZE + ICON_SPACING), 0)
+        slot:Show()
+    end
+end
 
-    fadeElapsed = 0
-    flash:SetAlpha(1)
-    flash:Show()
+local function UpdateEntryText(entry)
+    entry.frame.cdText:SetText(FormatCooldown(GetRemaining(entry.cooldownSource)))
+end
 
-    flash:SetScript("OnUpdate", function(_, elapsed)
-        fadeElapsed = fadeElapsed + elapsed
+local function RemoveEntry(key)
+    local entry = activeByKey[key]
+    if not entry then
+        return
+    end
 
-        local rem = GetRemaining()
-        if rem > 0 then
-            cdText:SetText(FormatCooldown(rem))
+    for i, k in ipairs(activeOrder) do
+        if k == key then
+            table.remove(activeOrder, i)
+            break
         end
+    end
 
-        local alpha = 1 - (fadeElapsed / FADE_DURATION)
-        if alpha <= 0 then
-            StopFade()
-            return
+    activeByKey[key] = nil
+    entry.frame:SetScript("OnUpdate", nil)
+    entry.frame:Hide()
+    entry.frame:SetAlpha(1)
+end
+
+local function FindUnusedPoolFrame()
+    local used = {}
+    for _, entry in pairs(activeByKey) do
+        used[entry.frame] = true
+    end
+    for _, slot in ipairs(pool) do
+        if not used[slot] then
+            return slot
         end
-        flash:SetAlpha(alpha)
-    end)
+    end
+end
+
+local function StopContainerUpdate()
+    container:SetScript("OnUpdate", nil)
+    container:Hide()
+end
+
+local function OnContainerUpdate(_, elapsed)
+    local removed = false
+
+    for i = #activeOrder, 1, -1 do
+        local key = activeOrder[i]
+        local entry = activeByKey[key]
+        if entry then
+            entry.fadeElapsed = entry.fadeElapsed + elapsed
+
+            local rem = GetRemaining(entry.cooldownSource)
+            if rem > 0 then
+                entry.frame.cdText:SetText(FormatCooldown(rem))
+            end
+
+            local alpha = 1 - (entry.fadeElapsed / FADE_DURATION)
+            if alpha <= 0 then
+                RemoveEntry(key)
+                removed = true
+            else
+                entry.frame:SetAlpha(alpha)
+            end
+        end
+    end
+
+    if removed then
+        LayoutIcons()
+    end
+
+    if #activeOrder == 0 then
+        StopContainerUpdate()
+    end
+end
+
+local function StartContainerUpdate()
+    container:Show()
+    container:SetAlpha(1)
+    container:SetScript("OnUpdate", OnContainerUpdate)
+end
+
+local function ShowFlash(key, texture, source)
+    if not texture or not key then
+        return
+    end
+
+    local existing = activeByKey[key]
+    if existing then
+        existing.cooldownSource = source
+        existing.fadeElapsed = 0
+        existing.frame.icon:SetTexture(texture)
+        existing.frame:SetAlpha(1)
+        existing.frame:Show()
+        UpdateEntryText(existing)
+        StartContainerUpdate()
+        return
+    end
+
+    local frame
+    if #activeOrder >= MAX_ICONS then
+        local oldestKey = activeOrder[1]
+        local oldest = activeByKey[oldestKey]
+        frame = oldest.frame
+        RemoveEntry(oldestKey)
+    else
+        frame = FindUnusedPoolFrame()
+    end
+
+    if not frame then
+        return
+    end
+
+    activeByKey[key] = {
+        frame = frame,
+        cooldownSource = source,
+        fadeElapsed = 0,
+    }
+    table.insert(activeOrder, key)
+
+    frame.icon:SetTexture(texture)
+    frame:SetAlpha(1)
+    frame:Show()
+    UpdateEntryText(activeByKey[key])
+
+    LayoutIcons()
+    StartContainerUpdate()
 end
 
 local function IsActionOnCooldown(slot)
-    return GetCooldownFromAction(slot) > 0.05
+    return GetCooldownFromAction(slot) > COOLDOWN_MIN_REMAINING
 end
 
 local function IsSpellOnCooldown(spellID)
-    return spellID and GetCooldownFromSpell(spellID) > 0.05
+    return spellID and GetCooldownFromSpell(spellID) > COOLDOWN_MIN_REMAINING
 end
 
 local function ResolveSpellID(spellIndex, bookType)
@@ -157,12 +294,17 @@ local function ResolveSpellID(spellIndex, bookType)
     end
 end
 
+local function FlashSource(texture, source)
+    local key = GetCooldownKey(source)
+    ShowFlash(key, texture, source)
+end
+
 local function FlashAction(slot)
     if not IsActionOnCooldown(slot) then
         return
     end
     local texture = GetActionTexture(slot)
-    ShowFlash(texture, { kind = "action", id = slot })
+    FlashSource(texture, { kind = "action", id = slot })
 end
 
 local function FlashSpell(spellID)
@@ -170,15 +312,13 @@ local function FlashSpell(spellID)
         return
     end
     local texture = GetSpellTexture(spellID)
-    ShowFlash(texture, { kind = "spell", id = spellID })
+    FlashSource(texture, { kind = "spell", id = spellID })
 end
 
--- Action bar clicks (most common path)
 hooksecurefunc("UseAction", function(slot)
     FlashAction(slot)
 end)
 
--- Spellbook / macro CastSpell paths (TBC / Classic)
 if CastSpell then
     hooksecurefunc("CastSpell", function(spellIndex, bookType)
         local spellID = ResolveSpellID(spellIndex, bookType)
