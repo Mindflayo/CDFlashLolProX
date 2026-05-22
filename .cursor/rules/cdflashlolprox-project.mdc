@@ -1,0 +1,33 @@
+---
+description: CDFlashLolProX addon architecture and scope
+alwaysApply: true
+---
+
+# CDFlashLolProX
+
+WoW addon (TBC Anniversary / multi-Interface TOC) that flashes a **center-screen spell icon + cooldown text** when the player uses an ability that is on **real cooldown** (not GCD-only).
+
+## Layout
+
+| File | Role |
+|------|------|
+| `CDFlashLolProX.toc` | Metadata, `IconTexture`, load order |
+| `CDFlashLolProXConfig.lua` | **End-user settings** — `CDFlashLolProX_Config` table only |
+| `CDFlashLolProX.lua` | UI frame, hooks, cooldown logic |
+
+**Load order:** Config → main (never reverse).
+
+## Behavior (do not break)
+
+- Hooks: `UseAction` (primary), `CastSpell` / `CastSpellByName` / `CastSpellByID` (guard with `if` before `hooksecurefunc`).
+- `CastSpell(spellIndex, bookType)` uses **spellbook index**, not spell ID — resolve via `GetSpellBookItemInfo` / `GetSpellInfo`.
+- **GCD filter:** `IsGCDOnly` compares duration to `GetGCD()` + `GCD_TOLERANCE`; without this, every keypress flashes ~1.5s.
+- `cooldownSource` tracks `{ kind = "action"|"spell", id = ... }` for live remaining text during fade.
+- No SavedVariables, no options UI, no Ace3 — keep the addon small unless explicitly requested.
+
+## Changes
+
+- **User-tunable values** → `CDFlashLolProXConfig.lua` with comments; main file reads `CDFlashLolProX_Config` at top.
+- **Logic / hooks / UI** → `CDFlashLolProX.lua` only.
+- Prefer `hooksecurefunc`; avoid secure frame taint on action buttons.
+- Match existing style: local functions, minimal comments, no new abstractions for one-off helpers.

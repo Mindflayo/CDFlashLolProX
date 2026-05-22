@@ -1,0 +1,21 @@
+---
+description: Config and TOC conventions for CDFlashLolProX
+globs: CDFlashLolProXConfig.lua,CDFlashLolProX.toc
+alwaysApply: false
+---
+
+# Config (`CDFlashLolProXConfig.lua`)
+
+- File contains **only** `CDFlashLolProX_Config = { ... }` and a short header comment.
+- Use inline comments per key; tell users to `/reload` after edits.
+- Keys today: `ICON_SIZE`, `FADE_DURATION`, `CROP_ICON_BORDER`, `FONT_NAME`, `TEXT_SCALE`, `TEXT_OFFSET_X/Y`, `TEXT_COLOR_R/G/B`, `GCD_TOLERANCE`.
+- `CROP_ICON_BORDER`: `true` = crop icon edges (`SetTexCoord`); `false` = full texture (not a drawn border).
+- `FONT_NAME` must be a valid Blizzard **font template** (e.g. `NumberFontNormalHuge`); resize with `TEXT_SCALE`, not only by changing template.
+- New user-facing options: add here with defaults + comment; wire in main lua via `C.KEY`.
+
+# TOC (`CDFlashLolProX.toc`)
+
+- Keep multi-`## Interface:` line unless targeting one client only.
+- `## IconTexture: 136222` — addon list icon (spell_shadow_teleport); or `## Icon: File.tga` for bundled art.
+- List `CDFlashLolProXConfig.lua` **before** `CDFlashLolProX.lua`.
+- Bump `## Version:` when releasing; tag releases (e.g. `v1.0.0`) on git.

@@ -1,0 +1,35 @@
+---
+description: WoW Lua patterns for CDFlashLolProX main script
+globs: CDFlashLolProX.lua
+alwaysApply: false
+---
+
+# Main script (`CDFlashLolProX.lua`)
+
+## Config intake
+
+```lua
+local C = CDFlashLolProX_Config
+-- Map to locals once; use ConfigColor() for TEXT_COLOR_* (accepts 0–1 or 0–255)
+```
+
+Do not add a `---------- CONFIG ----------` block here — settings belong in `CDFlashLolProXConfig.lua`.
+
+## UI
+
+- Parent: `UIParent`, name `CDFlashLolProXFlash`, strata `HIGH`, point `CENTER`.
+- Icon: `ARTWORK` texture; apply `SetTexCoord(0.08, 0.92, 0.08, 0.92)` only when `C.CROP_ICON_BORDER` is true (tight crop like action buttons).
+- Text: `CreateFontString(..., FONT_NAME)` + `SetTextScale`; cooldown overlay uses Blizzard-style `FormatCooldown` (minutes / ints / one decimal).
+
+## Cooldown helpers
+
+- Action: `GetActionCooldown(slot)` + `GetActionTexture(slot)`.
+- Spell: `GetSpellCooldown(spellID)` + `GetSpellTexture(spellID)`.
+- Remaining: `(start + duration) - GetTime()`; treat ≤ 0.05 as not on cooldown for flash trigger.
+- Fade: single `OnUpdate` on flash frame; clear script in `StopFade()`.
+
+## API compatibility
+
+- Guard optional APIs: `GetGCD`, `CastSpell`, `CastSpellByName`, `CastSpellByID`, `GetSpellBookItemInfo`.
+- GCD fallback when `GetGCD` missing: `1.5`.
+- Do not assume retail-only APIs (`C_Spell`, etc.) unless Interface TOC is updated intentionally.
