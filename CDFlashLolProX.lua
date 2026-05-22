@@ -1,15 +1,23 @@
----------- CONFIG ----------
-local ICON_SIZE = 50
-local FADE_DURATION = 0.8
-local FONT_NAME = "NumberFontNormalLarge"
-local TEXT_SCALE = 2.0
-local TEXT_OFFSET_X = 0.0
-local TEXT_OFFSET_Y = 0.0
-local TEXT_COLOR_R = 255
-local TEXT_COLOR_G = 255
-local TEXT_COLOR_B = 255
-local GCD_TOLERANCE = 0.15
------------------------------
+local C = CDFlashLolProX_Config
+
+local function ConfigColor(value)
+    if value > 1 then
+        return value / 255
+    end
+    return value
+end
+
+local ICON_SIZE = C.ICON_SIZE
+local FADE_DURATION = C.FADE_DURATION
+local CROP_ICON_BORDER = C.CROP_ICON_BORDER
+local FONT_NAME = C.FONT_NAME
+local TEXT_SCALE = C.TEXT_SCALE
+local TEXT_OFFSET_X = C.TEXT_OFFSET_X
+local TEXT_OFFSET_Y = C.TEXT_OFFSET_Y
+local TEXT_COLOR_R = ConfigColor(C.TEXT_COLOR_R)
+local TEXT_COLOR_G = ConfigColor(C.TEXT_COLOR_G)
+local TEXT_COLOR_B = ConfigColor(C.TEXT_COLOR_B)
+local GCD_TOLERANCE = C.GCD_TOLERANCE
 
 local ADDON_NAME = "CDFlashLolProX"
 local flash = CreateFrame("Frame", ADDON_NAME .. "Flash", UIParent)
@@ -20,7 +28,10 @@ flash:SetFrameStrata("HIGH")
 
 local icon = flash:CreateTexture(nil, "ARTWORK")
 icon:SetAllPoints(flash)
-icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+if CROP_ICON_BORDER then
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+end
 
 local cdText = flash:CreateFontString(nil, "OVERLAY", FONT_NAME)
 cdText:SetTextScale(TEXT_SCALE)
